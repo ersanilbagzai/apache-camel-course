@@ -12,11 +12,11 @@ public class OrderLine {
     @DataField(pos = 2)
     private String customer;
 
-    @DataField(pos = 3, required = true)
+    @DataField(pos = 3)
     private String country;
 
-    @DataField(pos = 4, required = true)
-    private double amount;
+    @DataField(pos = 4)
+    private String amount;
 
     public String getOrderId() {
         return orderId;
@@ -30,7 +30,7 @@ public class OrderLine {
         return country;
     }
 
-    public double getAmount() {
+    public String getAmount() {
         return amount;
     }
 }
