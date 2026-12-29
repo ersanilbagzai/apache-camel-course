@@ -10,8 +10,9 @@ public class OrderRoute extends RouteBuilder {
     public void configure() {
         from("file:{{orders.in}}?include=.*\\.csv&move=done&moveFailed=error&readLock=changed")
             .routeId("orders-in")
-            .log("Got ${header.CamelFileName} with ${header.CamelFileLength} bytes")
-            .to("file:{{orders.out}}?fileName=copy-${header.CamelFileName}")
+            .setHeader("country", simple("${header.CamelFileName.substring(0,2)}"))
+            .log("Got ${header.CamelFileName} for country ${header.country}")
+            .toD("file:{{orders.out}}/${header.country}")
             .setBody(simple("${header.CamelFileName}"))
             .to("file:{{orders.out}}?fileName=received.txt&fileExist=Append&appendChars=\\n");
     }
