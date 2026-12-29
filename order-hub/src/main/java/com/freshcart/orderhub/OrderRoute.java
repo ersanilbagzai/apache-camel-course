@@ -12,17 +12,25 @@ public class OrderRoute extends RouteBuilder {
             .routeId("new-order")
             .setBody(constant("2 kg apples"))
             .setHeader("customer", constant("C42"))
-            .process(exchange -> {
-                String body = exchange.getMessage().getBody(String.class);
-                String customer = exchange.getMessage().getHeader("customer", String.class);
-                exchange.getMessage().setBody(customer + " ordered " + body);
-            })
-            .log("After the processor: ${body}")
+            .to("direct:validate")
+            .to("direct:save")
+            .log("Back in new-order: ${body}");
+
+        from("timer:phone?repeatCount=1&delay=3000")
+            .routeId("phone-order")
+            .setBody(constant("1 l milk"))
+            .setHeader("customer", constant("C7"))
+            .to("direct:validate")
+            .to("direct:save");
+
+        from("direct:validate")
+            .routeId("validate")
             .bean(OrderService.class, "clean")
-            .log("After clean: ${body}")
-            .bean("orderService", "tag(${body}, 'VIP')")
-            .log("After tag: ${body}")
+            .log("Validated: ${body}");
+
+        from("direct:save")
+            .routeId("save")
             .bean(OrderService.class, "audit")
-            .log("After audit: ${body}");
+            .log("Saved: ${body} for ${header.customer}");
     }
 }
