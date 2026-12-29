@@ -1,0 +1,107 @@
+# FreshCart price service: a small stand-in for an external HTTP API.
+# Start it with:  camel run price-service.yaml --port 8081
+- restConfiguration:
+    inlineRoutes: false
+
+- rest:
+    path: /prices
+    get:
+      - path: /{sku}
+        to: direct:price
+    post:
+      - to: direct:new-price
+- rest:
+    get:
+      - path: /slow
+        to: direct:slow
+      - path: /fail
+        to: direct:fail
+
+- route:
+    id: price
+    from:
+      uri: direct:price
+      steps:
+        - log: "Price asked for ${header.sku}"
+        - setHeader:
+            name: Content-Type
+            constant: application/json
+        - choice:
+            when:
+              - simple: "${header.sku} == 'APPLE-1KG'"
+                steps:
+                  - setBody:
+                      constant: '{"sku":"APPLE-1KG","price":120.0}'
+              - simple: "${header.sku} == 'MILK-1L'"
+                steps:
+                  - setBody:
+                      constant: '{"sku":"MILK-1L","price":60.0}'
+              - simple: "${header.sku} == 'SHIP-IN'"
+                steps:
+                  - setBody:
+                      constant: '{"sku":"SHIP-IN","price":40.0}'
+              - simple: "${header.sku} == 'SHIP-US'"
+                steps:
+                  - setBody:
+                      constant: '{"sku":"SHIP-US","price":9.5}'
+              - simple: "${header.sku} == 'SHIP-DE'"
+                steps:
+                  - setBody:
+                      constant: '{"sku":"SHIP-DE","price":7.0}'
+              - simple: "${header.sku} == 'SLOW'"
+                steps:
+                  - to: direct:slow
+              - simple: "${header.sku} == 'FAIL'"
+                steps:
+                  - to: direct:fail
+            otherwise:
+              steps:
+                - setHeader:
+                    name: CamelHttpResponseCode
+                    constant: 404
+                - setBody:
+                    simple: '{"error":"no price for ${header.sku}"}'
+
+- route:
+    id: new-price
+    from:
+      uri: direct:new-price
+      steps:
+        - log: "New price received: ${body}"
+        - setHeader:
+            name: CamelHttpResponseCode
+            constant: 201
+        - setHeader:
+            name: Content-Type
+            constant: application/json
+        - setBody:
+            constant: '{"saved":true}'
+
+- route:
+    id: slow
+    from:
+      uri: direct:slow
+      steps:
+        - log: "Slow answer: waiting 5 seconds"
+        - delay:
+            constant: 5000
+        - setHeader:
+            name: Content-Type
+            constant: application/json
+        - setBody:
+            constant: '{"sku":"SLOW","price":1.0}'
+
+- route:
+    id: fail
+    from:
+      uri: direct:fail
+      steps:
+        - log: "Failing on purpose"
+        - setHeader:
+            name: CamelHttpResponseCode
+            constant: 500
+        - setHeader:
+            name: Content-Type
+            constant: application/json
+        - setBody:
+            constant: '{"error":"price database is down"}'
