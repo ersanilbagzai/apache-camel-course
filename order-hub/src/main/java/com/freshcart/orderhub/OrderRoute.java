@@ -12,13 +12,17 @@ public class OrderRoute extends RouteBuilder {
             .routeId("new-order")
             .setBody(constant("2 kg apples"))
             .setHeader("customer", constant("C42"))
-            .setHeader("amount", constant(120))
-            .log("${body} for ${header.customer} on ${date:now:yyyy-MM-dd}")
-            .log("Route ${routeId}, exchange ${exchangeId}")
-            .log("In capitals: ${body.toUpperCase()}, length: ${body.length()}")
-            .setHeader("big", simple("${header.amount} > 100", Boolean.class))
-            .log("Big order: ${header.big}")
-            .setBody(simple("Order of ${header.customer}: ${body}"))
-            .log("${body}");
+            .process(exchange -> {
+                String body = exchange.getMessage().getBody(String.class);
+                String customer = exchange.getMessage().getHeader("customer", String.class);
+                exchange.getMessage().setBody(customer + " ordered " + body);
+            })
+            .log("After the processor: ${body}")
+            .bean(OrderService.class, "clean")
+            .log("After clean: ${body}")
+            .bean("orderService", "tag(${body}, 'VIP')")
+            .log("After tag: ${body}")
+            .bean(OrderService.class, "audit")
+            .log("After audit: ${body}");
     }
 }
