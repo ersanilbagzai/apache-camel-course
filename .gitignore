@@ -22,3 +22,12 @@
 # virtual machine crash logs, see http://www.java.com/en/download/help/error_hotspot.xml
 hs_err_pid*
 replay_pid*
+
+# Apache Camel CLI run settings
+.camel-jbang/
+
+# Maven build output
+target/
+
+# The Maven wrapper needs its small jar
+!**/.mvn/wrapper/maven-wrapper.jar
