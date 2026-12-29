@@ -12,6 +12,7 @@ public class OrderRoute extends RouteBuilder {
             .routeId("orders-in")
             .convertBodyTo(String.class)
             .setHeader("country", simple("${header.CamelFileName.substring(0,2)}"))
+            .bean(OrderService.class, "checkCountry").id("check-country")
             .log("Got ${header.CamelFileName} for country ${header.country}")
             .toD("file:{{orders.out}}/${header.country}")
             .setBody(simple("${header.CamelFileName}"))
