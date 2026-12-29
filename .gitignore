@@ -31,3 +31,6 @@ target/
 
 # The Maven wrapper needs its small jar
 !**/.mvn/wrapper/maven-wrapper.jar
+
+# Folders the demos read and write
+order-hub/orders/
