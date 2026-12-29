@@ -13,9 +13,21 @@ public class JsonRoute extends RouteBuilder {
         from("file:{{orders.json}}?include=order-.*\\.json&move=done&moveFailed=error")
             .routeId("json-order")
             .unmarshal().json(JsonLibrary.Jackson, Order.class)
-            .log("Order ${body.id} of ${body.customer} from ${body.country}: ${body.amount}")
-            .marshal().json(JsonLibrary.Jackson, true)
-            .to("file:{{orders.out}}/json");
+            .choice()
+                .when(simple("${body.country} == 'IN'"))
+                    .filter(simple("${body.amount} > 0"))
+                        .to("direct:india")
+                    .endChoice()
+                .when(simple("${body.country} == 'US' && ${body.amount} > 1000"))
+                    .to("direct:us-big")
+                .otherwise()
+                    .to("direct:other")
+            .end()
+            .log("Order ${body.id} is done");
+
+        from("direct:india").routeId("india").log("India desk: ${body.customer}, ${body.amount}");
+        from("direct:us-big").routeId("us-big").log("US desk, big order: ${body.customer}, ${body.amount}");
+        from("direct:other").routeId("other").log("Other desk: ${body.customer}, ${body.amount}");
 
         from("file:{{orders.json}}?include=orders.*\\.json&move=done&moveFailed=error")
             .routeId("json-orders")
