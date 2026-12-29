@@ -12,15 +12,13 @@ public class OrderRoute extends RouteBuilder {
             .routeId("new-order")
             .setBody(constant("2 kg apples"))
             .setHeader("customer", constant("C42"))
-            .setProperty("source", constant("timer"))
-            .log("${body} for ${header.customer} from ${exchangeProperty.source}")
-            .setVariable("original", simple("${body}"))
-            .setBody(constant("Order received"))
-            .log("Body now: ${body}")
-            .setBody(simple("${variable.original}"))
-            .log("Body again: ${body}")
-            .to("log:exchange?showAll=true&multiline=true")
-            .removeHeaders("*")
-            .log("Headers left: ${headers}");
+            .setHeader("amount", constant(120))
+            .log("${body} for ${header.customer} on ${date:now:yyyy-MM-dd}")
+            .log("Route ${routeId}, exchange ${exchangeId}")
+            .log("In capitals: ${body.toUpperCase()}, length: ${body.length()}")
+            .setHeader("big", simple("${header.amount} > 100", Boolean.class))
+            .log("Big order: ${header.big}")
+            .setBody(simple("Order of ${header.customer}: ${body}"))
+            .log("${body}");
     }
 }
