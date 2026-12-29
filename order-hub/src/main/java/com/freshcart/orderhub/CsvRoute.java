@@ -12,8 +12,19 @@ public class CsvRoute extends RouteBuilder {
         from("file:{{orders.csv}}?include=.*\\.csv&move=done&moveFailed=error")
             .routeId("csv-orders")
             .unmarshal().bindy(BindyType.Csv, OrderLine.class, false)
-            .log("${body.size()} lines, first: ${body[0].customer} from ${body[0].country}, ${body[0].amount}")
-            .marshal().jacksonXml(true)
-            .to("file:{{orders.out}}/xml?fileName=${header.CamelFileName}.xml");
+            .setVariable("file", simple("${header.CamelFileName}"))
+            .split(body())
+                .setHeader("country", simple("${body.country}"))
+                .log("Line ${exchangeProperty.CamelSplitIndex} of ${exchangeProperty.CamelSplitSize}, last: ${exchangeProperty.CamelSplitComplete}: ${body.customer} from ${header.country} (${variable.file})")
+            .end()
+            .log("After the split: ${body.size()} lines, country: '${header.country}'");
+
+        from("file:{{orders.csv}}/lines?move=done&moveFailed=error")
+            .routeId("csv-lines")
+            .split(body().tokenize("\n")).streaming()
+                .filter(simple("${exchangeProperty.CamelSplitIndex} > 0"))
+                    .log("Line ${exchangeProperty.CamelSplitIndex}: ${body}")
+                .end()
+            .end();
     }
 }
