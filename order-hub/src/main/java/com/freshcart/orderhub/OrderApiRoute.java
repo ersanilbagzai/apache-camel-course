@@ -21,11 +21,11 @@ public class OrderApiRoute extends RouteBuilder {
         rest("/orders")
             .get("/{id}").outType(PricedOrder.class).to("direct:getOrder")
             .get().outType(Order[].class).to("direct:listOrders")
-            .post().type(Order.class).consumes("application/json").to("direct:newOrder");
+            .post().type(Order.class).outType(OrderAccepted.class).consumes("application/json").to("direct:newOrder");
 
         from("direct:getOrder")
             .routeId("get-order")
-            .bean(OrderStore.class, "find")
+            .to("direct:find-order")
             .removeHeader("id")
             .filter(simple("${body} == null"))
                 .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(404))
@@ -60,13 +60,10 @@ public class OrderApiRoute extends RouteBuilder {
                 .removeHeaders("valid|reason")
                 .stop()
             .end()
-            .removeHeaders("valid|reason")
-            .bean(OrderStore.class, "save")
+            .removeHeaders("*")
             .setVariable("order", body())
-            .to("direct:publish-order")
-            .setBody(variable("order"))
             .to("direct:order-to-kafka")
-            .setBody(variable("order"))
-            .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(201));
+            .setBody(exchange -> new OrderAccepted(exchange.getVariable("order", Order.class).id(), "accepted"))
+            .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(202));
     }
 }

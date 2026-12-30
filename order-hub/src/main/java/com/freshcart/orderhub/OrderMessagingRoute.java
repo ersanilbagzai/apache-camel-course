@@ -16,6 +16,13 @@ public class OrderMessagingRoute extends RouteBuilder {
             .convertBodyTo(String.class)
             .to("jms:queue:orders.new?exchangePattern=InOnly");
 
+        from("direct:notify-warehouse")
+            .routeId("notify-warehouse")
+            .marshal().json()
+            .convertBodyTo(String.class)
+            .to("jms:queue:warehouse.notify")
+            .log("Warehouse notified: ${body}");
+
         from("jms:queue:orders.new?concurrentConsumers=3")
             .routeId("process-order")
             .to("jms:topic:orders.events")
