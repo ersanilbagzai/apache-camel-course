@@ -49,7 +49,7 @@ public class OrderApiRoute extends RouteBuilder {
 
         from("direct:listOrders")
             .routeId("list-orders")
-            .bean(OrderStore.class, "byCountry");
+            .to("direct:orders-by-country");
 
         from("direct:newOrder")
             .routeId("new-order")
