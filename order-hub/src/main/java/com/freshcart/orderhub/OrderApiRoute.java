@@ -18,6 +18,12 @@ public class OrderApiRoute extends RouteBuilder {
             .apiProperty("api.title", "FreshCart Order API")
             .apiProperty("api.version", "1.0.0");
 
+        onException(InvalidOrderException.class)
+            .handled(true)
+            .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(400))
+            .setBody(exchange -> new ApiError(
+                exchange.getProperty(Exchange.EXCEPTION_CAUGHT, Exception.class).getMessage()));
+
         rest("/orders")
             .get("/{id}").outType(PricedOrder.class).to("direct:getOrder")
             .get().outType(Order[].class).to("direct:listOrders")
@@ -54,12 +60,6 @@ public class OrderApiRoute extends RouteBuilder {
         from("direct:newOrder")
             .routeId("new-order")
             .bean(OrderValidator.class, "checkOrder")
-            .filter(simple("${header.valid} == false"))
-                .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(400))
-                .bean(OrderValidator.class, "toError")
-                .removeHeaders("valid|reason")
-                .stop()
-            .end()
             .removeHeaders("*")
             .setVariable("order", body())
             .to("direct:order-to-kafka")

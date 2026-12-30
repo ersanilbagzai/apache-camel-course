@@ -1,7 +1,6 @@
 package com.freshcart.orderhub;
 
 import org.apache.camel.Exchange;
-import org.apache.camel.Header;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -25,7 +24,7 @@ public class OrderValidator {
                 Double.parseDouble(line.getAmount()));
     }
 
-    public void checkOrder(Order order, Exchange exchange) {
+    public void checkOrder(Order order) {
         String reason = null;
         if (order == null) {
             reason = "order is missing";
@@ -34,11 +33,8 @@ public class OrderValidator {
         } else if (order.amount() <= 0) {
             reason = "amount must be above zero";
         }
-        exchange.getMessage().setHeader("valid", reason == null);
-        exchange.getMessage().setHeader("reason", reason);
-    }
-
-    public ApiError toError(@Header("reason") String reason) {
-        return new ApiError(reason);
+        if (reason != null) {
+            throw new InvalidOrderException(reason);
+        }
     }
 }
