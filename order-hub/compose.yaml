@@ -1,0 +1,29 @@
+# The Order Hub as a container, next to the services of the lab.
+# Start the lab first, then run in this folder: docker compose up -d --wait
+name: order-hub
+services:
+  app:
+    image: freshcart/order-hub:1.0.0
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/orders
+      SPRING_ARTEMIS_BROKER_URL: tcp://artemis:61616
+      CAMEL_COMPONENT_KAFKA_BROKERS: kafka:29092
+      SFTP_HOST: sftp
+      SFTP_PORT: 22
+      PRICE_HOST: host.docker.internal:8081   # the price service runs on our machine
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # needed on Linux
+    ports:
+      - "8080:8080"
+      - "9876:9876"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9876/observe/health/ready"]
+      interval: 10s
+      start_period: 30s
+    stop_grace_period: 50s   # Camel takes up to 45 seconds to finish its messages
+    networks:
+      - lab
+networks:
+  lab:
+    name: camel-course_default
+    external: true
