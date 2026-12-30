@@ -3,7 +3,10 @@ package com.freshcart.orderhub;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.net.InetSocketAddress;
 import java.util.concurrent.TimeUnit;
+
+import com.sun.net.httpserver.HttpServer;
 
 import org.apache.camel.CamelContext;
 import org.apache.camel.ProducerTemplate;
@@ -46,7 +49,16 @@ class OrderFlowIT {
             .withExposedPorts(61616);
 
     @DynamicPropertySource
-    static void addresses(DynamicPropertyRegistry registry) {
+    static void addresses(DynamicPropertyRegistry registry) throws Exception {
+        HttpServer prices = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
+        prices.createContext("/prices/SHIP-IN", call -> {
+            byte[] json = "{\"sku\":\"SHIP-IN\",\"price\":40.0}".getBytes();
+            call.sendResponseHeaders(200, json.length);
+            call.getResponseBody().write(json);
+            call.close();
+        });
+        prices.start();
+        registry.add("price.host", () -> "localhost:" + prices.getAddress().getPort());
         registry.add("camel.component.kafka.brokers", kafka::getBootstrapServers);
         registry.add("spring.artemis.broker-url", () -> "tcp://localhost:" + artemis.getMappedPort(61616));
     }
@@ -73,6 +85,10 @@ class OrderFlowIT {
         return jdbc.queryForObject("select count(*) from orders where id = ?", Integer.class, id);
     }
 
+    double price(String id) {
+        return jdbc.queryForObject("select price from orders where id = ?", Double.class, id);
+    }
+
     @Test
     void orderReachesTheDatabaseAndTheWarehouse() {
         NotifyBuilder stored = new NotifyBuilder(camelContext)
@@ -85,6 +101,7 @@ class OrderFlowIT {
         assertEquals("{\"id\":\"2001\",\"status\":\"accepted\"}", answer);
         assertTrue(stored.matches(20, TimeUnit.SECONDS));
         assertEquals(1, rows("2001"));
+        assertEquals(40.0, price("2001"));
         assertTrue(notified.matches(20, TimeUnit.SECONDS));
     }
 

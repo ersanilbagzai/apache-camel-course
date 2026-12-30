@@ -14,4 +14,9 @@ public class OrderIdsConfig {
     public IdempotentRepository orderIds(DataSource dataSource) {
         return new JdbcMessageIdRepository(dataSource, "order-db");
     }
+
+    @Bean
+    public IdempotentRepository summaryIds(DataSource dataSource) {
+        return new JdbcMessageIdRepository(dataSource, "order-summary");
+    }
 }

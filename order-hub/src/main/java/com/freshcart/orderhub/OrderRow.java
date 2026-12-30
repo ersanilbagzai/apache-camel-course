@@ -11,7 +11,8 @@ public class OrderRow {
         if (row == null) {
             return null;
         }
+        Number price = (Number) row.get("price");
         return new Order((String) row.get("id"), (String) row.get("customer"), (String) row.get("country"),
-                ((Number) row.get("amount")).doubleValue());
+                ((Number) row.get("amount")).doubleValue(), price == null ? null : price.doubleValue());
     }
 }

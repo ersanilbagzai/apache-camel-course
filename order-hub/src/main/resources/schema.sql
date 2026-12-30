@@ -5,3 +5,4 @@ create table if not exists orders (
     amount   numeric(10,2) not null,
     status   varchar(10) not null default 'NEW'
 );
+alter table orders add column if not exists price numeric(10,2);

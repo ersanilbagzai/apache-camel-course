@@ -14,9 +14,9 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 
 @CamelSpringBootTest
-@SpringBootTest(properties = "camel.main.java-routes-include-pattern=**/OrderApiRoute*")
+@SpringBootTest(properties = "camel.main.java-routes-include-pattern=**/OrderApiRoute*,**/OrderAcceptRoute*")
 @ActiveProfiles("test")
-@MockEndpointsAndSkip("direct:order-to-kafka")
+@MockEndpointsAndSkip("direct:order-to-kafka|direct:delivery-price")
 class NewOrderRouteTest {
 
     @Autowired
@@ -25,16 +25,21 @@ class NewOrderRouteTest {
     @EndpointInject("mock:direct:order-to-kafka")
     MockEndpoint kafka;
 
+    @EndpointInject("mock:direct:delivery-price")
+    MockEndpoint price;
+
     @BeforeEach
-    void resetMock() {
+    void resetMocks() {
         kafka.reset();
+        price.reset();
+        price.whenAnyExchangeReceived(e -> e.getMessage().setBody(new Price("SHIP-IN", 40.0)));
     }
 
     @Test
     void goodOrderGoesToKafka() throws Exception {
         Order order = new Order("2001", "Asha", "IN", 450.0);
         kafka.expectedMessageCount(1);
-        kafka.expectedBodiesReceived(order);
+        kafka.expectedBodiesReceived(order.withPrice(40.0));
 
         OrderAccepted answer = template.requestBody("direct:newOrder", order, OrderAccepted.class);
 
