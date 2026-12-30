@@ -1,0 +1,51 @@
+# FreshCart course lab: the four outside systems of Part B, all on your own machine.
+# Run these commands inside this folder (lab):
+#   docker compose up -d      start the lab in the background
+#   docker compose ps         see what is running
+#   docker compose stop       stop the lab and keep its data
+#   docker compose down -v    remove the lab and its data
+# The line 'name' is the project name: every container of the lab starts with camel-course.
+name: camel-course
+services:
+  artemis:
+    image: apache/artemis:2.58.0
+    environment:
+      ARTEMIS_USER: freshcart
+      ARTEMIS_PASSWORD: freshcart
+    ports:
+      - "61616:61616"   # messaging
+      - "8161:8161"     # web console
+  kafka:
+    image: apache/kafka:4.4.0
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: HOST://:9092,DOCKER://:29092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: HOST://localhost:9092,DOCKER://kafka:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: HOST:PLAINTEXT,DOCKER:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: DOCKER
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+    ports:
+      - "9092:9092"
+  postgres:
+    image: postgres:18.7
+    environment:
+      POSTGRES_USER: freshcart
+      POSTGRES_PASSWORD: freshcart
+      POSTGRES_DB: orders
+    ports:
+      - "5432:5432"
+  sftp:
+    # this image is built for Intel/AMD only; on Apple Silicon Docker runs it through emulation
+    image: atmoz/sftp@sha256:0960390462a4441dbb63698d7c185b76a41ffcee7b78ff4adf275f3e66f9c475
+    platform: linux/amd64
+    command: freshcart:freshcart:1001
+    volumes:
+      - ./sftp-data/orders:/home/freshcart/orders
+    ports:
+      - "2222:22"
