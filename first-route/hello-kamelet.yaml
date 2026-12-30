@@ -1,0 +1,10 @@
+- route:
+    id: hello-kamelet
+    from:
+      uri: kamelet:timer-source
+      parameters:
+        message: Hello FreshCart
+        period: "2000"
+      steps:
+        - log:
+            message: "${body}"
