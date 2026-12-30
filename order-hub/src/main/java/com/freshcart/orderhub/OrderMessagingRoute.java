@@ -23,8 +23,10 @@ public class OrderMessagingRoute extends RouteBuilder {
             .to("jms:queue:warehouse.notify")
             .log("Warehouse notified: ${body}");
 
-        from("jms:queue:orders.new?concurrentConsumers=3")
+        from("jms:queue:orders.new?concurrentConsumers=3&transacted=true")
             .routeId("process-order")
+            .errorHandler(noErrorHandler())
+            .log("Delivery ${header.JMSXDeliveryCount} of the message: ${body}")
             .to("jms:topic:orders.events")
             .unmarshal().json(JsonLibrary.Jackson, Order.class)
             .log("Order ${body.id} of ${body.customer} taken from the queue by ${threadName}");

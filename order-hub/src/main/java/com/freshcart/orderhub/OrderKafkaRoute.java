@@ -34,7 +34,8 @@ public class OrderKafkaRoute extends RouteBuilder {
         from("direct:order-dead")
             .routeId("order-dead")
             .setHeader("reason", simple("${exception.message}"))
-            .to("jms:queue:orders.dead")
-            .log("Order parked in the queue orders.dead: ${header.reason}");
+            .to("kafka:orders.errors")
+            .bean(OffsetCommit.class, "commit")
+            .log("Record parked in the topic orders.errors: ${header.reason}");
     }
 }
