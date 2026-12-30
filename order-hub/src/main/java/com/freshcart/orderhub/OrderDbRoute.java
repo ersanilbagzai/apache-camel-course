@@ -26,6 +26,6 @@ public class OrderDbRoute extends RouteBuilder {
         from("sql:select id, customer, country, amount from orders where status = 'NEW'?onConsume=update orders set status = 'SENT' where id = :#id&delay=5000")
             .routeId("new-orders")
             .log("New order ${body[id]} found in the table: ${body}")
-            .to("direct:notify-warehouse");
+            .to("direct:order-stored");
     }
 }
