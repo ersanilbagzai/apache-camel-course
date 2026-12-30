@@ -19,7 +19,9 @@ public class OrderKafkaRoute extends RouteBuilder {
             .routeId("order-from-kafka")
             .unmarshal().json(JsonLibrary.Jackson, Order.class)
             .log("Order ${body.id} of ${body.customer} read from partition ${header.CamelKafkaPartition}, offset ${header.CamelKafkaOffset}")
-            .to("direct:save-order")
+            .idempotentConsumer(simple("${body.id}")).idempotentRepository("orderIds")
+                .to("direct:save-order")
+            .end()
             .bean(OffsetCommit.class, "commit");
     }
 }
