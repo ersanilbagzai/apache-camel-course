@@ -62,6 +62,9 @@ public class OrderApiRoute extends RouteBuilder {
             .end()
             .removeHeaders("valid|reason")
             .bean(OrderStore.class, "save")
+            .setVariable("order", body())
+            .to("direct:publish-order")
+            .setBody(variable("order"))
             .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(201));
     }
 }
