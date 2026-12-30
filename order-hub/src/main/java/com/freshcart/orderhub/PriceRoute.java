@@ -14,13 +14,6 @@ public class PriceRoute extends RouteBuilder {
 
     @Override
     public void configure() {
-        errorHandler(defaultErrorHandler()
-            .maximumRedeliveries(3)
-            .redeliveryDelay(1000)
-            .useExponentialBackOff()
-            .backOffMultiplier(2)
-            .retryAttemptedLogLevel(LoggingLevel.WARN));
-
         onException(HttpOperationFailedException.class, IOException.class)
             .maximumRedeliveries(3)
             .redeliveryDelay(500)

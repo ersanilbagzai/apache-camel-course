@@ -10,6 +10,7 @@ public class OrderDbRoute extends RouteBuilder {
     public void configure() {
         from("direct:save-order")
             .routeId("save-order")
+            .errorHandler(noErrorHandler())
             .to("sql:insert into orders(id, customer, country, amount) values (:#${body.id}, :#${body.customer}, :#${body.country}, :#${body.amount})")
             .log("Order ${body.id} stored, rows: ${header.CamelSqlUpdateCount}");
 
