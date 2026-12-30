@@ -40,7 +40,7 @@ public class OrderApiRoute extends RouteBuilder {
                 .stop()
             .end()
             .setHeader("sku", simple("SHIP-${body.country}"))
-            .enrich("direct:price", (order, price) -> {
+            .enrich("direct:delivery-price", (order, price) -> {
                 Order body = order.getMessage().getBody(Order.class);
                 Price delivery = price.getMessage().getBody(Price.class);
                 order.getMessage().setBody(new PricedOrder(body, delivery, null));

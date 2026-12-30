@@ -34,9 +34,32 @@ public class PriceRoute extends RouteBuilder {
             .setVariable("sku", header("sku"))
             .removeHeaders("*")
             .setHeader("CamelHttpMethod", constant("GET"))
+            .throttle(5)
             .log("Asking the price service for ${variable.sku}")
             .toD("http://{{price.host}}/prices/${variable.sku}")
             .log("Price service answered ${header.CamelHttpResponseCode} for ${variable.sku}")
             .unmarshal().json(JsonLibrary.Jackson, Price.class);
+
+        from("direct:delivery-price")
+            .routeId("delivery-price")
+            .setVariable("sku", header("sku"))
+            .removeHeaders("*")
+            .setHeader("CamelHttpMethod", constant("GET"))
+            .circuitBreaker()
+                .resilience4jConfiguration()
+                    .slidingWindowSize(4)
+                    .minimumNumberOfCalls(4)
+                    .waitDurationInOpenState("10s")
+                    .permittedNumberOfCallsInHalfOpenState(2)
+                .end()
+                .log("Asking the price service for ${variable.sku}")
+                .toD("http://{{price.host}}/prices/${variable.sku}")
+                .unmarshal().json(JsonLibrary.Jackson, Price.class)
+                .log("Delivery price for ${variable.sku}: ${body.price}")
+            .onFallback()
+                .log("No delivery price for ${variable.sku}: fallback")
+                .setBody(constant(null))
+            .end()
+            .log("The circuit breaker is ${exchangeProperty.CamelCircuitBreakerState}");
     }
 }
