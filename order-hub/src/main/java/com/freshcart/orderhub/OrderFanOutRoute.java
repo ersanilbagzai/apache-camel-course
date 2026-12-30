@@ -1,6 +1,7 @@
 package com.freshcart.orderhub;
 
 import org.apache.camel.builder.RouteBuilder;
+import org.apache.camel.processor.aggregate.GroupedBodyAggregationStrategy;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -18,7 +19,10 @@ public class OrderFanOutRoute extends RouteBuilder {
 
         from("direct:invoice")
             .routeId("invoice")
-            .log("Invoice for order ${body[id]} written by ${threadName}");
+            .aggregate(simple("${body[customer]}"), new GroupedBodyAggregationStrategy())
+                .completionSize(5)
+                .completionTimeout(3000)
+            .log("Invoice for ${exchangeProperty.CamelAggregatedCorrelationKey}: ${body.size()} orders, completed by ${exchangeProperty.CamelAggregatedCompletedBy}, written by ${threadName}");
 
         from("direct:audit")
             .routeId("audit")
