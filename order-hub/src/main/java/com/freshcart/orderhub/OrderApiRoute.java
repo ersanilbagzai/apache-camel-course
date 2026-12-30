@@ -65,6 +65,8 @@ public class OrderApiRoute extends RouteBuilder {
             .setVariable("order", body())
             .to("direct:publish-order")
             .setBody(variable("order"))
+            .to("direct:order-to-kafka")
+            .setBody(variable("order"))
             .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(201));
     }
 }
