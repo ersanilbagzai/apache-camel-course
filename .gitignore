@@ -34,3 +34,7 @@ target/
 
 # Folders the demos read and write
 order-hub/orders/
+
+# Files the SFTP demos create
+lab/sftp-data/orders/*
+!lab/sftp-data/orders/.gitkeep
