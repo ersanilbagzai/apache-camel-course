@@ -15,9 +15,12 @@ public class OrderKafkaRoute extends RouteBuilder {
             .marshal().json()
             .to("kafka:orders");
 
-        from("kafka:orders?groupId=order-db&autoOffsetReset=earliest")
+        from("kafka:orders?groupId=order-db&autoOffsetReset=earliest&allowManualCommit=true&autoCommitEnable=false")
             .routeId("order-from-kafka")
             .unmarshal().json(JsonLibrary.Jackson, Order.class)
-            .log("Order ${body.id} of ${body.customer} read from partition ${header.CamelKafkaPartition}, offset ${header.CamelKafkaOffset}");
+            .log("Order ${body.id} of ${body.customer} read from partition ${header.CamelKafkaPartition}, offset ${header.CamelKafkaOffset}")
+            .bean(OrderWork.class, "process")
+            .log("Work on order ${body.id} is done")
+            .bean(OffsetCommit.class, "commit");
     }
 }
