@@ -20,6 +20,7 @@ public class OrderImportRoute extends RouteBuilder {
 
         from("direct:import-line")
             .routeId("import-line")
+            .routeConfigurationId("orders")
             .bean(OrderValidator.class, "toOrder")
             .to("direct:accept");
     }

@@ -12,6 +12,7 @@ public class OrderSummaryRoute extends RouteBuilder {
     public void configure() {
         from("kafka:orders?groupId=order-summary&autoOffsetReset=earliest")
             .routeId("summary-from-kafka")
+            .routeConfigurationId("orders")
             .unmarshal().json(JsonLibrary.Jackson, Order.class)
             .idempotentConsumer(simple("${body.id}")).idempotentRepository("summaryIds")
                 .to("direct:summary")

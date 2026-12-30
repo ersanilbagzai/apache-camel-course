@@ -3,7 +3,6 @@ package com.freshcart.orderhub;
 import org.apache.camel.Exchange;
 import org.apache.camel.builder.RouteBuilder;
 import org.apache.camel.model.rest.RestBindingMode;
-import org.apache.kafka.common.KafkaException;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -18,17 +17,6 @@ public class OrderApiRoute extends RouteBuilder {
             .apiContextPath("/api-doc")
             .apiProperty("api.title", "FreshCart Order API")
             .apiProperty("api.version", "1.0.0");
-
-        onException(InvalidOrderException.class)
-            .handled(true)
-            .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(400))
-            .setBody(exchange -> new ApiError(
-                exchange.getProperty(Exchange.EXCEPTION_CAUGHT, Exception.class).getMessage()));
-
-        onException(KafkaException.class)
-            .handled(true)
-            .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(503))
-            .setBody(constant(new ApiError("order service is busy, try again later")));
 
         rest("/orders")
             .get("/{id}").outType(PricedOrder.class).to("direct:getOrder")
@@ -57,6 +45,7 @@ public class OrderApiRoute extends RouteBuilder {
 
         from("direct:newOrder")
             .routeId("new-order")
+            .routeConfigurationId("api")
             .removeHeaders("*")
             .setVariable("order", body())
             .to("direct:accept")

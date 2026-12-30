@@ -8,6 +8,8 @@ import org.springframework.stereotype.Component;
 public class OffsetCommit {
 
     public void commit(@Header("CamelKafkaManualCommit") KafkaManualCommit manual) {
-        manual.commit();
+        if (manual != null) {
+            manual.commit();
+        }
     }
 }

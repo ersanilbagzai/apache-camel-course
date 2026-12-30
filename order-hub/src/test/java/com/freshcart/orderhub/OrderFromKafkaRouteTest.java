@@ -3,6 +3,7 @@ package com.freshcart.orderhub;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.sql.SQLException;
+import java.sql.SQLTransientConnectionException;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.apache.camel.CamelContext;
@@ -22,7 +23,7 @@ import org.springframework.test.annotation.DirtiesContext.ClassMode;
 import org.springframework.test.context.ActiveProfiles;
 
 @CamelSpringBootTest
-@SpringBootTest(properties = "camel.main.java-routes-include-pattern=**/OrderKafkaRoute*")
+@SpringBootTest(properties = "camel.main.java-routes-include-pattern=**/OrderKafkaRoute*,**/OrderDeadRoute*,**/ErrorConfig*")
 @ActiveProfiles("test")
 @UseAdviceWith
 @DirtiesContext(classMode = ClassMode.AFTER_EACH_TEST_METHOD)
@@ -50,7 +51,7 @@ class OrderFromKafkaRouteTest {
             a.replaceFromWith("direct:start");
             a.weaveByToUri("direct:save-order").replace().to("mock:db");
         });
-        AdviceWith.adviceWith(camelContext, "order-dead", a -> a.weaveByToUri("kafka:*").replace().to("mock:dead"));
+        AdviceWith.adviceWith(camelContext, "order-dead", a -> a.weaveByToUri("jms:*").replace().to("mock:dead"));
         AdviceWith.adviceWith(camelContext, "order-to-kafka", a -> a.weaveByToUri("kafka:*").replace().to("mock:kafka"));
         camelContext.start();
     }
@@ -84,13 +85,31 @@ class OrderFromKafkaRouteTest {
     }
 
     @Test
-    void databaseDownParksTheOrder() throws Exception {
+    void refusedOrderIsParkedWithItsReason() throws Exception {
         db.whenAnyExchangeReceived(exchange -> {
-            throw new SQLException("the database is down");
+            throw new SQLException("value too long");
         });
         db.expectedMessageCount(4);
         dead.expectedBodiesReceived(ORDER);
-        dead.expectedHeaderReceived("reason", "the database is down");
+        dead.expectedHeaderReceived("reason", "value too long");
+
+        send();
+
+        db.assertIsSatisfied();
+        dead.assertIsSatisfied();
+        assertEquals(1, commits.get());
+    }
+
+    @Test
+    void databaseDownIsRetriedUntilItIsBack() throws Exception {
+        AtomicInteger calls = new AtomicInteger();
+        db.whenAnyExchangeReceived(exchange -> {
+            if (calls.incrementAndGet() <= 4) {
+                throw new SQLTransientConnectionException("the database is down");
+            }
+        });
+        db.expectedMessageCount(5);
+        dead.expectedMessageCount(0);
 
         send();
 

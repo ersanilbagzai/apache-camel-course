@@ -14,7 +14,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 
 @CamelSpringBootTest
-@SpringBootTest(properties = "camel.main.java-routes-include-pattern=**/OrderApiRoute*,**/OrderAcceptRoute*")
+@SpringBootTest(properties = "camel.main.java-routes-include-pattern=**/OrderApiRoute*,**/OrderAcceptRoute*,**/ErrorConfig*")
 @ActiveProfiles("test")
 @MockEndpointsAndSkip("direct:order-to-kafka|direct:delivery-price")
 class NewOrderRouteTest {

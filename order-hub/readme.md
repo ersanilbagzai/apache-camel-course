@@ -1,58 +1,62 @@
-# How to build and run a Camel application
+# FreshCart Order Hub
 
-This project was generated using [Camel Jbang](https://camel.apache.org/manual/camel-jbang.html). Please, refer to the online documentation for learning more about how to configure the export of your Camel application.
+The final project of the course "Apache Camel 4 for Beginners with Spring Boot".
+Camel 4.22.3, Spring Boot 4.1.3, Java 21.
 
-This is a brief guide explaining how to build, "containerize" and run your Camel application.
+## The picture
 
-## For AI coding assistants
+```
+web site  -- POST /api/orders --+
+                                +--> accept --> Kafka topic orders --+--> PostgreSQL, one row per order --> JMS queue warehouse.notify
+partner   -- CSV file on SFTP --+      |                             |
+                                       |                             +--> one summary file per country, every minute
+                                price service
 
-If you are an AI coding assistant working on this project, start from the Apache Camel LLM index at https://camel.apache.org/llms.txt.
-
-- Any Apache Camel documentation page is available as LLM-friendly Markdown by replacing `.html` with `.md` in its URL.
-- Use the Camel CLI and the Camel MCP server (linked from the index above) to look up components, their options and the catalog instead of guessing endpoint URIs and options.
-- See `AGENTS.md` in this directory for project-specific guidance.
-
-## Build the Maven project
-
-```bash
-./mvnw clean package
+an order that cannot go on  -->  JMS queue orders.dead, with the header reason
 ```
 
-The application could now immediately run:
+| Step | Class |
+|---|---|
+| intake from the REST API | `OrderApiRoute` |
+| intake from SFTP, one message per line | `OrderSftpRoute`, `OrderImportRoute` |
+| validate, add the price, send to Kafka | `OrderAcceptRoute`, `OrderValidator`, `PriceRoute` |
+| store each order once | `OrderKafkaRoute`, `OrderDbRoute`, `OrderIdsConfig` |
+| tell the warehouse | `OrderFanOutRoute`, `OrderMessagingRoute` |
+| summary per country | `OrderSummaryRoute`, `OrderSummary` |
+| all error rules | `ErrorConfig`, `OrderDeadRoute` |
 
-```bash
-java -jar target/order-hub-1.0.0.jar
-```
+## Run it
 
-## Create a Docker container
+1. The lab, in the folder `lab`: `docker compose up -d`
+2. The topic, in the folder `lab`:
+   `docker compose exec kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --topic orders --partitions 3`
+3. The price service, in the folder `price-service`: `camel run price-service.yaml --port 8081`
+4. The application, in the folder `order-hub`, in one of two ways:
+   - from the source: `./mvnw spring-boot:run`
+   - as a container: `./mvnw package`, then `docker build -t freshcart/order-hub:1.0.0 .`, then `docker compose up -d --wait`
 
-You can create a container image directly from the `src/main/docker` resources. Here you have a precompiled base configuration which can be enhanced with any further required configuration.
+Try it, in the folder `order-hub`:
 
-```bash
-docker build -f src/main/docker/Dockerfile -t order-hub:1.0.0 .
-```
+- `curl -i -X POST localhost:8080/api/orders -H "Content-Type: application/json" -d @samples/order-2001.json`
+- `cp samples/orders-2027-01-04.csv ../lab/sftp-data/orders/`
 
-Once the application is published, you can run it directly from the container:
+Look at the results: the table `orders` in PostgreSQL, the queues in the Artemis console (http://localhost:8161),
+the files in `orders/summary`, the health page http://localhost:9876/observe/health/ready.
 
-```bash
-docker run -it order-hub:1.0.0
-```
+The profile `dev` writes the summary files every 10 seconds, not every minute.
 
-## Create a container with Jib plugin
+## Break it
 
-If you don't want to deal with Docker resources, you can use the `jib` profile. This tool works inside Maven and is in charge to build and push a container
-out of the box. The profile is configured to produce an executable jar (regardless of the runtime chosen). You can provide any argument expected by the plugin:
+| Do this | Expect this |
+|---|---|
+| post `samples/order-2004.json` (amount 0) | 400 with a JSON error, nothing is stored |
+| upload `samples/orders-2026-12-31.csv` (two bad lines) | three rows, two messages in `orders.dead` with the reason |
+| send the same order or the same file again | no second row, no second message to the warehouse |
+| stop the price service, post an order | three retries, then `"status":"parked"`; the order is in `orders.dead` |
+| stop PostgreSQL, post an order, start PostgreSQL | 202 at once; the order is stored when the database is back |
+| stop Kafka, post an order | 503, the caller keeps the order; readiness is 503 until Kafka is back |
 
-```bash
-mvn clean package jib:build -Pjib \
-    -Djib.to.image=my-registry.io/my-registry-org/my-container:latest \
-    -Djib.from.image=eclipse-temurin:21-jdk \
-    -Djib.container.user=1000
-```
+## Test it
 
-You can use any base image with a compatible JVM which provides a `java` executable in the path. Once the application is published,
-you can run it directly from the container:
-
-```bash
-docker run my-registry.io/my-registry-org/my-container:latest
-```
+- `./mvnw test`: the fast tests, no lab needed
+- `./mvnw verify`: also the integration test; it starts its own Kafka, PostgreSQL and Artemis with Docker

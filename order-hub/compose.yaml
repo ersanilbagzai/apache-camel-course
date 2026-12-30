@@ -16,6 +16,8 @@ services:
     ports:
       - "8080:8080"
       - "9876:9876"
+    volumes:
+      - ./orders:/app/orders   # the folders of the file routes stay on our machine
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:9876/observe/health/ready"]
       interval: 10s
