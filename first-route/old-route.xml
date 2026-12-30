@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- An old Spring XML file, as many Camel 2 and Camel 3 projects have it. -->
+<beans xmlns="http://www.springframework.org/schema/beans">
+
+  <camelContext xmlns="http://camel.apache.org/schema/spring">
+    <route id="old-orders">
+      <from uri="timer:orders?repeatCount=1"/>
+      <setHeader name="country">
+        <constant>IN</constant>
+      </setHeader>
+      <choice>
+        <when>
+          <simple>${header.country} == 'IN'</simple>
+          <log message="Order for India"/>
+        </when>
+        <otherwise>
+          <log message="Order for another country"/>
+        </otherwise>
+      </choice>
+      <to uri="log:done"/>
+    </route>
+  </camelContext>
+
+</beans>
