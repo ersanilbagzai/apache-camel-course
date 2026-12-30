@@ -12,7 +12,7 @@ public class OrderFanOutRoute extends RouteBuilder {
         from("direct:order-stored")
             .routeId("order-stored")
             .wireTap("direct:audit")
-            .recipientList(simple("direct:sms-${body[country]}"))
+            .recipientList(simple("seda:sms-${body[country]}"))
             .multicast().parallelProcessing()
                 .to("direct:notify-warehouse", "direct:invoice")
             .end();
@@ -31,15 +31,16 @@ public class OrderFanOutRoute extends RouteBuilder {
             .to("jms:queue:orders.audit")
             .log("Audit copy of ${body} sent by ${threadName}");
 
-        from("direct:sms-IN")
+        from("seda:sms-IN?concurrentConsumers=3")
             .routeId("sms-in")
-            .log("Text message for order ${body[id]} sent by the provider for India");
+            .process(exchange -> Thread.sleep(2000))
+            .log("Text message for order ${body[id]} sent by the provider for India, on ${threadName}");
 
-        from("direct:sms-US")
+        from("seda:sms-US")
             .routeId("sms-us")
             .log("Text message for order ${body[id]} sent by the provider for the USA");
 
-        from("direct:sms-DE")
+        from("seda:sms-DE")
             .routeId("sms-de")
             .log("Text message for order ${body[id]} sent by the provider for Germany");
     }
