@@ -16,6 +16,8 @@
         to: direct:slow
       - path: /fail
         to: direct:fail
+      - path: /flaky
+        to: direct:flaky
 
 - route:
     id: price
@@ -54,6 +56,9 @@
               - simple: "${header.sku} == 'FAIL'"
                 steps:
                   - to: direct:fail
+              - simple: "${header.sku} == 'FLAKY'"
+                steps:
+                  - to: direct:flaky
             otherwise:
               steps:
                 - setHeader:
@@ -105,3 +110,40 @@
             constant: application/json
         - setBody:
             constant: '{"error":"price database is down"}'
+
+# Fails two times, then works one time, then starts again.
+# The global variable flakyCalls counts the calls.
+- route:
+    id: flaky
+    from:
+      uri: direct:flaky
+      steps:
+        - filter:
+            simple: "${variable.global:flakyCalls} == null"
+            steps:
+              - setVariable:
+                  name: global:flakyCalls
+                  constant: 0
+        - setVariable:
+            name: global:flakyCalls
+            simple: "${variable.global:flakyCalls}++"
+        - log: "Flaky answer: call ${variable.global:flakyCalls}"
+        - setHeader:
+            name: Content-Type
+            constant: application/json
+        - choice:
+            when:
+              - simple: "${variable.global:flakyCalls} < 3"
+                steps:
+                  - setHeader:
+                      name: CamelHttpResponseCode
+                      constant: 500
+                  - setBody:
+                      constant: '{"error":"price service is busy, try again"}'
+            otherwise:
+              steps:
+                - setVariable:
+                    name: global:flakyCalls
+                    constant: 0
+                - setBody:
+                    constant: '{"sku":"FLAKY","price":5.0}'
