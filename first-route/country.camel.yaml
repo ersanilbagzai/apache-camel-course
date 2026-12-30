@@ -1,0 +1,35 @@
+- route:
+    id: route-2573
+    from:
+      uri: timer
+      parameters:
+        timerName: yaml
+        period: "2000"
+      steps:
+        - setBody:
+            expression:
+              simple:
+                expression: New order
+        - setHeader:
+            id: setHeader-2716
+            expression:
+              simple:
+                expression: IN
+            name: country
+        - choice:
+            id: choice-1234
+            when:
+              - id: when-3141
+                expression:
+                  simple:
+                    expression: ${header.country} == 'IN'
+                steps:
+                  - log:
+                      id: log-1618
+                      message: "India desk: ${body}"
+            otherwise:
+              id: otherwise-1732
+              steps:
+                - log:
+                    id: log-2236
+                    message: "Other desk: ${body}"
