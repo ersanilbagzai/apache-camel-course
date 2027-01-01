@@ -20,8 +20,20 @@ public class OrderKafkaRoute extends RouteBuilder {
             .unmarshal().json(JsonLibrary.Jackson, Order.class)
             .log("Order ${body.id} of ${body.customer} read from partition ${header.CamelKafkaPartition}, offset ${header.CamelKafkaOffset}")
             .idempotentConsumer(simple("${body.id}")).idempotentRepository("orderIds")
+                .to("direct:order-review")
                 .to("direct:save-order")
             .end()
             .bean(OffsetCommit.class, "commit");
+
+        from("direct:order-review")
+            .routeId("order-review")
+            .filter(simple("${body.amount} > {{orders.review-above}}"))
+                .setVariable("order", body())
+                .setHeader("CamelKafkaKey", simple("${body.customer}"))
+                .marshal().json()
+                .to("kafka:orders.review")
+                .setBody(variable("order"))
+                .log("Order ${body.id} is above {{orders.review-above}}, sent to orders.review")
+            .end();
     }
 }
