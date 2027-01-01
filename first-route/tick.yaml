@@ -1,0 +1,9 @@
+- route:
+    from:
+      uri: timer:yaml
+      parameters:
+        period: "3000"
+      steps:
+        - setBody:
+            simple: tick
+        - log: ${body}
