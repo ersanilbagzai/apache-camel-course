@@ -14,7 +14,8 @@ public class OrderMessagingRoute extends RouteBuilder {
             .removeHeaders("*")
             .marshal().json()
             .convertBodyTo(String.class)
-            .to("jms:queue:orders.new?exchangePattern=InOnly");
+            .to("jms:queue:orders.new?exchangePattern=InOnly")
+            .to("jms:topic:orders.placed?exchangePattern=InOnly");
 
         from("jms:queue:orders.new?concurrentConsumers=3")
             .routeId("process-order")
@@ -29,5 +30,16 @@ public class OrderMessagingRoute extends RouteBuilder {
         from("jms:topic:orders.events")
             .routeId("analytics")
             .log("Analytics: order counted ${body}");
+
+        from("jms:topic:orders.placed")
+            .routeId("sales-report")
+            .log("Sales: new order ${body}");
+
+        from("jms:topic:orders.placed")
+            .routeId("india-desk")
+            .unmarshal().json(JsonLibrary.Jackson, Order.class)
+            .filter(simple("${body.country} == 'IN'"))
+                .log("India desk: order ${body.id} of ${body.customer}")
+            .end();
     }
 }
