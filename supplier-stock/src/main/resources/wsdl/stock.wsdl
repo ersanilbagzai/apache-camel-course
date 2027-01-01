@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<wsdl:definitions name="StockService" targetNamespace="http://greenfarm.example/stock"
+    xmlns:tns="http://greenfarm.example/stock"
+    xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/"
+    xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
+    xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+
+  <wsdl:types>
+    <xsd:schema targetNamespace="http://greenfarm.example/stock" elementFormDefault="qualified">
+      <xsd:element name="GetStock">
+        <xsd:complexType>
+          <xsd:sequence>
+            <xsd:element name="sku" type="xsd:string"/>
+          </xsd:sequence>
+        </xsd:complexType>
+      </xsd:element>
+      <xsd:element name="GetStockResponse">
+        <xsd:complexType>
+          <xsd:sequence>
+            <xsd:element name="sku" type="xsd:string"/>
+            <xsd:element name="onHand" type="xsd:int"/>
+          </xsd:sequence>
+        </xsd:complexType>
+      </xsd:element>
+    </xsd:schema>
+  </wsdl:types>
+
+  <wsdl:message name="GetStockRequest">
+    <wsdl:part name="parameters" element="tns:GetStock"/>
+  </wsdl:message>
+  <wsdl:message name="GetStockAnswer">
+    <wsdl:part name="parameters" element="tns:GetStockResponse"/>
+  </wsdl:message>
+
+  <wsdl:portType name="Stock">
+    <wsdl:operation name="GetStock">
+      <wsdl:input message="tns:GetStockRequest"/>
+      <wsdl:output message="tns:GetStockAnswer"/>
+    </wsdl:operation>
+  </wsdl:portType>
+
+  <wsdl:binding name="StockSoap" type="tns:Stock">
+    <soap:binding style="document" transport="http://schemas.xmlsoap.org/soap/http"/>
+    <wsdl:operation name="GetStock">
+      <soap:operation soapAction=""/>
+      <wsdl:input><soap:body use="literal"/></wsdl:input>
+      <wsdl:output><soap:body use="literal"/></wsdl:output>
+    </wsdl:operation>
+  </wsdl:binding>
+
+  <wsdl:service name="StockService">
+    <wsdl:port name="StockPort" binding="tns:StockSoap">
+      <soap:address location="http://localhost:8082/services/stock"/>
+    </wsdl:port>
+  </wsdl:service>
+
+</wsdl:definitions>
