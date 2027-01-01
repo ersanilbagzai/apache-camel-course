@@ -33,12 +33,26 @@ public class OrderImportRoute extends RouteBuilder {
             .routeId("write-order")
             .bean(OrderValidator.class, "toOrder")
             .setVariable("order", body())
-            .setHeader("CamelFileName", simple("order-${body.id}.json"))
-            .marshal().json(JsonLibrary.Jackson, true)
+            .choice()
+                .when(simple("${body.country} == 'US'"))
+                    .to("direct:to-xml")
+                .otherwise()
+                    .to("direct:to-json")
+            .end()
             .toD("file:{{orders.out}}/${variable.order.country}")
             .filter(simple("${variable.order.amount} > {{orders.review-above}}"))
                 .to("file:{{orders.out}}/review")
             .end();
+
+        from("direct:to-xml")
+            .routeId("to-xml")
+            .setHeader("CamelFileName", simple("order-${body.id}.xml"))
+            .marshal().jacksonXml(true);
+
+        from("direct:to-json")
+            .routeId("to-json")
+            .setHeader("CamelFileName", simple("order-${body.id}.json"))
+            .marshal().json(JsonLibrary.Jackson, true);
 
         from("direct:write-error")
             .routeId("write-error")
