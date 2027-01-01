@@ -22,5 +22,11 @@ public class OrderKafkaRoute extends RouteBuilder {
             .bean(OrderWork.class, "process")
             .log("Work on order ${body.id} is done")
             .bean(OffsetCommit.class, "commit");
+
+        from("kafka:orders?groupId=order-audit&autoOffsetReset=earliest")
+            .routeId("order-audit")
+            .unmarshal().json(JsonLibrary.Jackson, Order.class)
+            .setBody(simple("${body.id},${body.customer},${body.country},${body.amount}"))
+            .to("file:{{orders.audit}}?fileName=orders-audit.txt&fileExist=Append&appendChars=\\n");
     }
 }
