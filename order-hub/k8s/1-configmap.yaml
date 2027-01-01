@@ -1,0 +1,12 @@
+# The addresses of the lab, as in compose.yaml of lecture 16.2. Every value is a text: a number needs quotes.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: order-hub
+data:
+  SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/orders
+  SPRING_ARTEMIS_BROKER_URL: tcp://artemis:61616
+  CAMEL_COMPONENT_KAFKA_BROKERS: kafka:29092
+  SFTP_HOST: sftp
+  SFTP_PORT: "22"
+  PRICE_HOST: host.docker.internal:8081

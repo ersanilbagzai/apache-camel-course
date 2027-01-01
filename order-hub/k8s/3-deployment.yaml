@@ -1,0 +1,45 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: order-hub
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: order-hub
+  template:                 # from here on: what one pod looks like
+    metadata:
+      labels:
+        app: order-hub
+    spec:
+      terminationGracePeriodSeconds: 50   # Camel takes up to 45 seconds to finish its messages
+      containers:
+        - name: order-hub
+          image: freshcart/order-hub:1.0.0
+          ports:
+            - containerPort: 8080
+            - containerPort: 9876
+          envFrom:
+            - configMapRef:
+                name: order-hub
+            - secretRef:
+                name: order-hub
+          startupProbe:     # has it started? up to 24 x 5 seconds
+            httpGet:
+              path: /observe/health/live
+              port: 9876
+            periodSeconds: 5
+            failureThreshold: 24
+          livenessProbe:    # no: restart the container
+            httpGet:
+              path: /observe/health/live
+              port: 9876
+          readinessProbe:   # no: send it no requests
+            httpGet:
+              path: /observe/health/ready
+              port: 9876
+            periodSeconds: 5
+          lifecycle:        # before the stop: wait 5 seconds, until no new request arrives
+            preStop:
+              sleep:
+                seconds: 5
