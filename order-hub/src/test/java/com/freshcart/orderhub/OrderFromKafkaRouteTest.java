@@ -98,4 +98,18 @@ class OrderFromKafkaRouteTest {
         dead.assertIsSatisfied();
         assertEquals(1, commits.get());
     }
+
+    @Test
+    void textThatIsNoOrderIsParked() throws Exception {
+        db.expectedMessageCount(0);
+        dead.expectedMessageCount(1);
+        dead.expectedBodiesReceived("not an order");
+
+        KafkaManualCommit commit = () -> commits.incrementAndGet();
+        template.sendBodyAndHeader("direct:start", "not an order", "CamelKafkaManualCommit", commit);
+
+        db.assertIsSatisfied();
+        dead.assertIsSatisfied();
+        assertEquals(1, commits.get());
+    }
 }
