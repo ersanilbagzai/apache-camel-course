@@ -14,7 +14,7 @@ public class OrderFanOutRoute extends RouteBuilder {
             .wireTap("direct:audit")
             .recipientList(simple("seda:sms-${body[country]}"))
             .multicast().parallelProcessing()
-                .to("direct:notify-warehouse", "direct:invoice")
+                .to("direct:notify-warehouse", "direct:invoice", "direct:country-batch")
             .end();
 
         from("direct:invoice")
@@ -43,5 +43,15 @@ public class OrderFanOutRoute extends RouteBuilder {
         from("seda:sms-DE")
             .routeId("sms-de")
             .log("Text message for order ${body[id]} sent by the provider for Germany");
+
+        from("direct:country-batch")
+            .routeId("country-batch")
+            .aggregate(simple("${body[country]}"), new GroupedBodyAggregationStrategy())
+                .completionInterval(10000)
+            .log("Batch for ${exchangeProperty.CamelAggregatedCorrelationKey}: ${body.size()} orders")
+            .setHeader("CamelFileName", simple("batch-${exchangeProperty.CamelAggregatedCorrelationKey}.txt"))
+            .marshal().json()
+            .convertBodyTo(String.class)
+            .to("file:{{orders.batches}}?fileExist=Append&appendChars=\\n");
     }
 }

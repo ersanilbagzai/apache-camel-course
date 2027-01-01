@@ -24,6 +24,7 @@ public class OrderKafkaRoute extends RouteBuilder {
                 .redeliveryDelay(1000)
                 .retryAttemptedLogLevel(LoggingLevel.WARN)
                 .useOriginalMessage())
+            .wireTap("direct:received-copy")
             .unmarshal().json(JsonLibrary.Jackson, Order.class)
             .log("Order ${body.id} of ${body.customer} read from partition ${header.CamelKafkaPartition}, offset ${header.CamelKafkaOffset}")
             .idempotentConsumer(simple("${body.id}")).idempotentRepository("orderIds")
@@ -37,5 +38,10 @@ public class OrderKafkaRoute extends RouteBuilder {
             .to("kafka:orders.errors")
             .bean(OffsetCommit.class, "commit")
             .log("Record parked in the topic orders.errors: ${header.reason}");
+
+        from("direct:received-copy")
+            .routeId("received-copy")
+            .to("jms:queue:orders.received")
+            .log("Copy of a received order: ${body}");
     }
 }
