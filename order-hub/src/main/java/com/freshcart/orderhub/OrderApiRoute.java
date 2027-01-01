@@ -20,6 +20,7 @@ public class OrderApiRoute extends RouteBuilder {
 
         rest("/orders")
             .get("/{id}").outType(PricedOrder.class).to("direct:getOrder")
+            .get("/{id}/total").outType(OrderTotal.class).to("direct:getTotal")
             .get().outType(Order[].class).to("direct:listOrders")
             .post().type(Order.class).consumes("application/json").to("direct:newOrder");
 
@@ -63,5 +64,28 @@ public class OrderApiRoute extends RouteBuilder {
             .removeHeaders("valid|reason")
             .bean(OrderStore.class, "save")
             .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(201));
+
+        from("direct:getTotal")
+            .routeId("get-total")
+            .bean(OrderStore.class, "find")
+            .removeHeader("id")
+            .filter(simple("${body} == null"))
+                .setHeader(Exchange.HTTP_RESPONSE_CODE, constant(404))
+                .setBody(constant(new ApiError("order not found")))
+                .stop()
+            .end()
+            .setHeader("sku", simple("SHIP-${body.country}"))
+            .enrich("direct:price", (order, price) -> {
+                Order body = order.getMessage().getBody(Order.class);
+                Price delivery = price.getMessage().getBody(Price.class);
+                if (delivery == null) {
+                    order.getMessage().setHeader(Exchange.HTTP_RESPONSE_CODE, 502);
+                    order.getMessage().setBody(new ApiError("no delivery price"));
+                } else {
+                    order.getMessage().setBody(new OrderTotal(body.id(), body.amount() + delivery.price()));
+                }
+                return order;
+            })
+            .removeHeader("sku");
     }
 }
