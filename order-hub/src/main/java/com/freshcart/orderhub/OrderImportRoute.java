@@ -12,12 +12,14 @@ public class OrderImportRoute extends RouteBuilder {
     public void configure() {
         from("file:{{orders.in}}?include=orders-.*\\.csv&move=done&moveFailed=error&readLock=changed")
             .routeId("import-file")
-            .log("Import of ${header.CamelFileName} starts")
-            .unmarshal().bindy(BindyType.Csv, OrderLine.class, false)
-            .split(body())
-                .to("direct:check-order")
-            .end()
-            .log("Import of ${header.CamelFileName} is done: ${body.size()} lines");
+            .idempotentConsumer(header("CamelFileName")).idempotentRepository("importedFiles")
+                .log("Import of ${header.CamelFileName} starts")
+                .unmarshal().bindy(BindyType.Csv, OrderLine.class, false)
+                .split(body())
+                    .to("direct:check-order")
+                .end()
+                .log("Import of ${header.CamelFileName} is done: ${body.size()} lines")
+            .end();
 
         from("direct:check-order")
             .routeId("check-order")
@@ -32,6 +34,7 @@ public class OrderImportRoute extends RouteBuilder {
         from("direct:write-order")
             .routeId("write-order")
             .bean(OrderValidator.class, "toOrder")
+            .to("direct:save-order")
             .setVariable("order", body())
             .setHeader("CamelFileName", simple("order-${body.id}.json"))
             .marshal().json(JsonLibrary.Jackson, true)
